@@ -22,7 +22,8 @@ Or from the CLI (writes the same key, live reloads):
 
     ultrawide-bar-width 60
 
-Range is clamped to 20–100. Vertical bars ignore it.
+Range is clamped to 20–100. Vertical bars ignore it. Popups anchored to bar
+icons (the shell's `KeyboardPanel`) land under their icon at any width.
 
 **Per-monitor widths and heights**: `bar.widthByMonitor` /
 `bar.heightByMonitor` override the global width and height per screen —

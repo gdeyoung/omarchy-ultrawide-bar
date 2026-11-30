@@ -1337,7 +1337,11 @@ Item {
     visible: !remapGuard.remapping
     readonly property bool effectiveHidden: root.barHidden
       || (screenFullscreen && (panelWidthPercent < 100 || root.fullscreenAutoHide))
-    exclusionMode: effectiveHidden ? ExclusionMode.Ignore : ExclusionMode.Auto
+    // Partial width never reserves on this surface — the spacer below does —
+    // so the surface can keep the stock full width the popup math needs.
+    readonly property bool partialWidth: !root.vertical && panelWidthPercent < 100
+    readonly property int partialBarWidth: Math.round(screen.width * panelWidthPercent / 100)
+    exclusionMode: effectiveHidden || partialWidth ? ExclusionMode.Ignore : ExclusionMode.Auto
     // Peek reveal: hidden-by-fullscreen + edge hover = show as overlay.
     readonly property bool showAsOverlay: effectiveHidden && peeking
 
@@ -1430,42 +1434,84 @@ Item {
     anchors {
       top: root.position === "top" || root.vertical
       bottom: root.position === "bottom" || root.vertical
-      left: root.position === "left" || (!root.vertical && barWindow.panelWidthPercent >= 100)
-      right: root.position === "right" || (!root.vertical && barWindow.panelWidthPercent >= 100)
+      left: root.position === "left" || !root.vertical
+      right: root.position === "right" || !root.vertical
     }
 
-    // Partial width: only the screen-relative edge (and top/bottom) stays
-    // anchored; an explicit width makes the compositor center the surface
-    // between the two un-anchored horizontal edges. Vertical bars and the
-    // full-width default keep the stock anchoring above.
-    implicitWidth: root.vertical ? panelBarSize
-      : (barWindow.panelWidthPercent < 100
-        ? Math.round(screen.width * barWindow.panelWidthPercent / 100)
-        : 0)
+    // ---- ultrawide fork: partial width is PAINTED, not reserved (v1.4.2) ----
+    // The surface keeps the stock full width. A narrower centered surface
+    // broke the stock KeyboardPanel, which places a popup card at the
+    // anchor's bar-content x "since the bar window spans the full screen on
+    // that axis" — so every popup landed one flank left of its icon (issue
+    // #1), and its click forwarding missed by the same amount. The visible
+    // bar is now a centered strip inside the surface (barContent); the
+    // surface takes input only there (mask), and the centered exclusion zone
+    // comes from a separate spacer surface. Vertical bars and 100% width are
+    // the stock geometry, unchanged.
+    implicitWidth: root.vertical ? panelBarSize : 0
     implicitHeight: root.vertical ? 0 : panelBarSize
-    color: root.transparent ? "transparent" : root.background
+    // The strip paints its own background; the window color would flood the flanks.
+    color: partialWidth || root.transparent ? "transparent" : root.background
+    Region {
+      id: barContentRegion
+      item: barContent
+    }
+    mask: partialWidth ? barContentRegion : null
     surfaceFormat.opaque: false
     WlrLayershell.namespace: "omarchy-bar"
     WlrLayershell.layer: WlrLayer.Top
 
-    Loader {
-      anchors.fill: parent
-      sourceComponent: root.vertical ? verticalBar : horizontalBar
+    // The visible bar: full width at 100%, a centered strip otherwise. Its
+    // x in this window's content IS screen x — what the stock KeyboardPanel
+    // maps when it places a popup under an icon.
+    Rectangle {
+      id: barContent
+      height: parent.height
+      width: partialWidth ? partialBarWidth : parent.width
+      x: Math.round((parent.width - width) / 2)
+      color: root.transparent ? "transparent" : root.background
 
-      // A child of the loader, not a sibling of the sections: an ancestor stays
-      // hovered while the pointer is over a widget, where a sibling would lose
-      // hover to the section the pointer entered.
-      HoverHandler {
-        onHoveredChanged: {
-          root.setBarHovered(hovered)
-          // Edge-peek: hovering the parked strip (or the revealed bar)
-          // keeps the peek open; leaving re-parks.
-          if (barWindow.effectiveHidden) barWindow.peeking = hovered
+      Loader {
+        anchors.fill: parent
+        sourceComponent: root.vertical ? verticalBar : horizontalBar
+
+        // A child of the loader, not a sibling of the sections: an ancestor stays
+        // hovered while the pointer is over a widget, where a sibling would lose
+        // hover to the section the pointer entered.
+        HoverHandler {
+          onHoveredChanged: {
+            root.setBarHovered(hovered)
+            // Edge-peek: hovering the parked strip (or the revealed bar)
+            // keeps the peek open; leaving re-parks.
+            if (barWindow.effectiveHidden) barWindow.peeking = hovered
+          }
+          // Unplugging a monitor destroys its bar without a leave event, which
+          // would strand this surface's tally and hold the peek open for good.
+          Component.onDestruction: if (hovered) root.setBarHovered(false)
         }
-        // Unplugging a monitor destroys its bar without a leave event, which
-        // would strand this surface's tally and hold the peek open for good.
-        Component.onDestruction: if (hovered) root.setBarHovered(false)
       }
+    }
+
+    // ---- ultrawide fork: the centered exclusion strip for a partial bar ----
+    // Reserves exactly what the narrow surface used to: the strip's width at
+    // the screen edge. No pixels, no input. Hidden exactly when the bar's own
+    // exclusion would be dropped (fullscreen auto-hide, manual bar-off).
+    PanelWindow {
+      id: spacerWindow
+      screen: barWindow.screen
+      visible: barWindow.visible && barWindow.partialWidth && !barWindow.effectiveHidden
+      color: "transparent"
+      exclusionMode: ExclusionMode.Auto
+      implicitWidth: barWindow.partialBarWidth
+      implicitHeight: barWindow.panelBarSize
+      WlrLayershell.namespace: "omarchy-bar"
+      WlrLayershell.layer: WlrLayer.Top
+      WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+      anchors {
+        top: root.position === "top"
+        bottom: root.position === "bottom"
+      }
+      mask: Region {}
     }
 
     PopupWindow {
