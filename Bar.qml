@@ -8,6 +8,7 @@ import QtQuick.Layouts
 import qs.Commons
 import qs.Ui
 import "BarModel.js" as BarModel
+import "Probe.js" as Probe
 
 Item {
   id: root
@@ -1140,13 +1141,15 @@ Item {
   function refreshTransparentForeground() {
     if (!requestedTransparent || transparentForegroundProc.running) return
 
-    transparentForegroundProc.command = [
+    // Under a deadline: this runs behind a `.running` guard, so a helper that
+    // never returned would freeze transparency refreshes until a restart.
+    transparentForegroundProc.command = Probe.wrap(Probe.DEADLINE_MS.textColor, [
       "omarchy-bar-text-color",
       root.position,
       String(root.barSize),
       colorHex(root.themeForeground),
       colorHex(root.themeContrastForeground)
-    ]
+    ])
     transparentForegroundProc.running = true
   }
 
@@ -1248,7 +1251,10 @@ Item {
   Process {
     id: barHiddenProbe
     running: true
-    command: ["bash", "-c", "[[ -f $HOME/.local/state/omarchy/toggles/bar-off ]] && echo yes || echo no"]
+    // Under a deadline (v1.4.3): the flag test is trivial, but it sits behind
+    // `barHiddenProbe.running`, and only a dead process clears that guard.
+    command: Probe.wrap(Probe.DEADLINE_MS.barHidden,
+      ["bash", "-c", "[[ -f $HOME/.local/state/omarchy/toggles/bar-off ]] && echo yes || echo no"])
     stdout: SplitParser { onRead: function(line) { root.barHidden = String(line).trim() === "yes" } }
   }
   FileView {
@@ -2618,7 +2624,9 @@ Item {
 
     Process {
       id: customProc
-      command: ["bash", "-lc", String(customRoot.setting("exec", ""))]
+      // Under a deadline (v1.4.3): the user's command may fetch from the
+      // network; a hang must not pin `runProcess()`'s running guard.
+      command: Probe.wrap(Probe.DEADLINE_MS.custom, ["bash", "-lc", String(customRoot.setting("exec", ""))])
       stdout: StdioCollector {
         waitForEnd: true
         onStreamFinished: customRoot.update(text)

@@ -145,6 +145,26 @@ floating workspaces and per-monitor engine):
     # ~/.config/hypr/hyprland.lua and the Super+U line from
     # ~/.config/hypr/bindings.lua, then: hyprctl reload
 
+## Changes
+
+### 1.4.3 — every one-shot command runs under a deadline
+
+- The three commands the fork itself starts — the transparency colour lookup
+  (`omarchy-bar-text-color`, 3 s), the bar-off flag test (2 s) and the custom
+  module's `exec` setting (30 s) — now run under `timeout -k 1`. Each sat
+  behind a `running` guard, so a hung command froze that feature until the
+  shell restarted; now it dies at its deadline, descendants included, and the
+  guard re-arms. From the marketplace review, #16029.
+- The stock widget copies under `widgets/` and `indicators/` are upstream
+  Omarchy's code and are left untouched.
+
+### 1.4.2 — partial width is painted, not reserved
+
+- Popups anchored to bar icons land under their icon at every width (#1). The
+  bar window keeps the full screen width; the visible bar is a centred strip
+  inside it, and a separate spacer surface reserves that strip. Windows no
+  longer tile under the invisible flanks.
+
 ## License
 
 MIT — upstream code © Omarchy, modifications © Greg DeYoung.
