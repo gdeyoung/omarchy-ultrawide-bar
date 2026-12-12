@@ -2291,8 +2291,10 @@ Item {
 
           ModuleSlot {
             required property var modelData
+            required property int index
             entry: modelData
             region: moduleListRoot.region
+            groupStart: BarModel.startsGroup(moduleListRoot.entries, index)
           }
         }
       }
@@ -2322,6 +2324,10 @@ Item {
 
     required property var entry
     property string region: ""
+    // True for the widget that opens a group in a horizontal lane — its layout
+    // entry carries a `group` tag its left neighbour does not. Draws the
+    // hairline below; nothing sets it when no entry is tagged.
+    property bool groupStart: false
     readonly property string moduleName: root.entryId(entry)
     readonly property var moduleSettings: root.entrySettings(entry)
     readonly property string customType: root.customModuleType(entry)
@@ -2380,6 +2386,18 @@ Item {
       borderSpec: Border.flat(root.barForeground, 1)
       radius: Math.min(Style.cornerRadius, height / 2)
       opacity: root.transparent ? 0.22 : 0.32
+    }
+
+    // Group hairline: the only mark that tells one group of meters from the
+    // next once the entries are tagged (BarModel.startsGroup). Painted on the
+    // slot's left edge, under the widget. It is not a hit target and takes no
+    // room, so an untagged layout measures and behaves exactly as before.
+    Rectangle {
+      visible: slot.groupStart
+      width: Style.spacing.hairline
+      height: panelBarSize - 2 * Style.space(6)
+      anchors.verticalCenter: parent.verticalCenter
+      color: Util.alpha(Color.bar.text, 0.18)
     }
 
     Loader {

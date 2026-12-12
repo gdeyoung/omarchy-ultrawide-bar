@@ -158,6 +158,24 @@ function moveLayoutEntry(layout, fromRegion, fromName, toRegion, beforeName) {
   return true
 }
 
+// ---- group hairlines -----------------------------------------------------
+// A `group` tag on a layout entry (`omarchy bar set <id> group <name> --json
+// '"meters"') names the group a widget belongs to. A lane draws a hairline
+// ahead of the first widget of each group: an entry that carries a tag its
+// left neighbour does not. An untagged entry, and the lane's first entry,
+// never open one — no tags anywhere, no separators.
+function groupTag(entry) {
+  if (!isPlainObject(entry)) return ""
+  var tag = entry.group
+  return tag === undefined || tag === null ? "" : String(tag)
+}
+
+function startsGroup(entries, index) {
+  if (!Array.isArray(entries) || !(index > 0) || index >= entries.length) return false
+  var tag = groupTag(entries[index])
+  return tag !== "" && tag !== groupTag(entries[index - 1])
+}
+
 function moduleString(entry, key, fallback) {
   var settings = entrySettings(entry)
   var value = settings[key]
@@ -339,6 +357,8 @@ if (typeof module !== "undefined") {
     foldSections: foldSections,
     laneEntryLocation: laneEntryLocation,
     moveLayoutEntry: moveLayoutEntry,
+    groupTag: groupTag,
+    startsGroup: startsGroup,
     moduleString: moduleString,
     entryIndex: entryIndex,
     entriesBefore: entriesBefore,
