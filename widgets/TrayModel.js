@@ -18,10 +18,12 @@ function entryId(entry) {
   return ""
 }
 
+// Every section the layout names, not three of them: the shell lays the bar
+// out in six (Util.barSections), the lanes draw all six, and a widget put in
+// centerBegin, centerEnd or tray is on the bar too.
 function layoutHasWidget(layout, id) {
-  var sections = ["left", "center", "right"]
-  for (var s = 0; s < sections.length; s++) {
-    var entries = layout && layout[sections[s]]
+  for (var section in layout) {
+    var entries = layout[section]
     if (!Array.isArray(entries)) continue
     for (var i = 0; i < entries.length; i++) {
       if (entryId(entries[i]) === id) return true

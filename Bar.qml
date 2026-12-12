@@ -578,10 +578,14 @@ Item {
   // bar host and scriptable config helpers can't drift on entry shape.
   function normalizeLayout(layout) {
     var normalized = Util.normalizeLayout(Util.isPlainObject(layout) ? layout : fallbackBarConfig.layout)
+    // Omarchy 4.6 lays the bar out in six sections (Util.barSections); the
+    // fork draws three lanes, so centerBegin, centerEnd and tray fold into
+    // the nearest one instead of dropping off the bar.
+    var folded = BarModel.foldSections(normalized)
     return {
-      left:   pinTrayToInner(normalized.left,   "left"),
-      center: pinTrayToInner(normalized.center, "center"),
-      right:  pinTrayToInner(normalized.right,  "right")
+      left:   pinTrayToInner(folded.left,   "left"),
+      center: pinTrayToInner(folded.center, "center"),
+      right:  pinTrayToInner(folded.right,  "right")
     }
   }
 
@@ -934,46 +938,14 @@ Item {
     }
   }
 
-  function rawLayoutSection(config, region) {
+  function moveModuleInConfig(config, fromRegion, fromName, toRegion, beforeName) {
     if (!Util.isPlainObject(config.bar)) config.bar = {}
     if (!Util.isPlainObject(config.bar.layout)) config.bar.layout = {}
-    if (!Array.isArray(config.bar.layout[region])) config.bar.layout[region] = []
 
-    return config.bar.layout[region]
-  }
-
-  function rawEntryIndex(entries, name) {
-    for (var i = 0; i < entries.length; i++) {
-      if (root.entryId(entries[i]) === name) return i
-    }
-
-    return -1
-  }
-
-  function moveModuleInConfig(config, fromRegion, fromName, toRegion, beforeName) {
-    var fromEntries = rawLayoutSection(config, fromRegion)
-    var toEntries = rawLayoutSection(config, toRegion)
-    var fromIndex = rawEntryIndex(fromEntries, fromName)
-    if (fromIndex < 0) return false
-
-    var toIndex = beforeName ? rawEntryIndex(toEntries, beforeName) : toEntries.length
-    if (toIndex < 0) toIndex = toEntries.length
-
-    if (fromRegion === toRegion && fromIndex === toIndex) return false
-
-    var movedEntry = fromEntries[fromIndex]
-    fromEntries.splice(fromIndex, 1)
-
-    if (fromRegion === toRegion && fromIndex < toIndex) toIndex -= 1
-    if (toIndex < 0) toIndex = 0
-    if (toIndex > toEntries.length) toIndex = toEntries.length
-    if (fromRegion === toRegion && fromIndex === toIndex) {
-      fromEntries.splice(fromIndex, 0, movedEntry)
-      return false
-    }
-
-    toEntries.splice(toIndex, 0, movedEntry)
-    return true
+    // The entry is found in, and written back to, the shell.json section it
+    // really lives in — its lane's own, or one of the 4.6 sections folded
+    // into that lane.
+    return BarModel.moveLayoutEntry(config.bar.layout, fromRegion, fromName, toRegion, beforeName)
   }
 
   function dropBarModule(source, toRegion, beforeName) {

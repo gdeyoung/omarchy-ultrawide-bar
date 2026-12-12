@@ -41,6 +41,123 @@ function pinTrayToInner(entries, section) {
   return result
 }
 
+// ---- Omarchy 4.6 sections ------------------------------------------------
+// The 4.6 shell and its CLI lay the bar out in six sections (Util.barSections:
+// left, centerBegin, center, centerEnd, right, tray); a widget enabled with no
+// placement lands in centerEnd (PluginRegistry.defaultBarWidgetSection). The
+// fork draws three lanes, so the other three fold into the nearest one rather
+// than drop off the bar: centerBegin and centerEnd run at the start and the
+// end of the center lane, and the tray section's widgets sit at the right
+// lane's inner edge, beside the tray (the stock draws them in the tray's
+// drawer, which the fork's own tray widget has no room for).
+//
+// The sections a lane draws, in the order the lane runs. The lane's own
+// section is always among them.
+function laneSections(region) {
+  if (region === "center") return ["centerBegin", "center", "centerEnd"]
+  if (region === "right") return ["tray", "right"]
+  return ["left"]
+}
+
+// Six normalized sections -> the three lanes. Entries are used as they are
+// (Util.normalizeLayout already deep-cloned them).
+function foldSections(sections) {
+  var source = isPlainObject(sections) ? sections : {}
+  var lane = function (names) {
+    var out = []
+    for (var n = 0; n < names.length; n++) {
+      var list = source[names[n]]
+      if (!Array.isArray(list)) continue
+      for (var i = 0; i < list.length; i++) out.push(list[i])
+    }
+    return out
+  }
+  return {
+    left: lane(laneSections("left")),
+    center: lane(laneSections("center")),
+    right: lane(laneSections("right"))
+  }
+}
+
+// ---- drag-to-reorder across the folded sections --------------------------
+// Where a lane's entry sits in shell.json: its own section, or one of the
+// sections folded into the lane. {section, index}, or null when the lane does
+// not draw an entry of that name.
+function laneEntryLocation(layout, region, name) {
+  if (!isPlainObject(layout)) return null
+  var names = laneSections(region)
+  for (var i = 0; i < names.length; i++) {
+    var index = entryIndex(layout[names[i]], name)
+    if (index !== -1) return { section: names[i], index: index }
+  }
+  return null
+}
+
+// The end of a lane in shell.json terms: after the last entry of the last
+// section that has any, or the start of the lane's own section when the lane
+// is empty.
+function laneEnd(layout, region) {
+  var names = laneSections(region)
+  var end = { section: region, index: 0 }
+  for (var i = 0; i < names.length; i++) {
+    var list = layout[names[i]]
+    if (Array.isArray(list) && list.length > 0) end = { section: names[i], index: list.length }
+  }
+  return end
+}
+
+function rawSection(layout, name) {
+  if (!Array.isArray(layout[name])) layout[name] = []
+  return layout[name]
+}
+
+// Move one bar entry inside shell.json's layout: out of the section it sits in
+// (found among the ones its lane draws) and into the section its drop
+// neighbour sits in — or the end of the lane when it is dropped after
+// everything. The move is written to the real sections, so the stock bar would
+// draw the same order. Returns false when nothing would change: a no-op drop,
+// or an entry that lane does not draw.
+function moveLayoutEntry(layout, fromRegion, fromName, toRegion, beforeName) {
+  if (!isPlainObject(layout) || !fromRegion || !fromName || !toRegion) return false
+
+  var from = laneEntryLocation(layout, fromRegion, fromName)
+  if (!from) return false
+
+  var toSection = toRegion
+  var toIndex = -1
+  if (beforeName) {
+    var neighbour = laneEntryLocation(layout, toRegion, beforeName)
+    if (neighbour) {
+      toSection = neighbour.section
+      toIndex = neighbour.index
+    }
+  }
+  if (toIndex < 0) {
+    var end = laneEnd(layout, toRegion)
+    toSection = end.section
+    toIndex = end.index
+  }
+
+  var fromEntries = rawSection(layout, from.section)
+  var toEntries = rawSection(layout, toSection)
+
+  if (from.section === toSection && from.index === toIndex) return false
+
+  var movedEntry = fromEntries[from.index]
+  fromEntries.splice(from.index, 1)
+
+  if (from.section === toSection && from.index < toIndex) toIndex -= 1
+  if (toIndex < 0) toIndex = 0
+  if (toIndex > toEntries.length) toIndex = toEntries.length
+  if (from.section === toSection && from.index === toIndex) {
+    fromEntries.splice(from.index, 0, movedEntry)
+    return false
+  }
+
+  toEntries.splice(toIndex, 0, movedEntry)
+  return true
+}
+
 function moduleString(entry, key, fallback) {
   var settings = entrySettings(entry)
   var value = settings[key]
@@ -218,6 +335,10 @@ if (typeof module !== "undefined") {
     entrySettings: entrySettings,
     entryId: entryId,
     pinTrayToInner: pinTrayToInner,
+    laneSections: laneSections,
+    foldSections: foldSections,
+    laneEntryLocation: laneEntryLocation,
+    moveLayoutEntry: moveLayoutEntry,
     moduleString: moduleString,
     entryIndex: entryIndex,
     entriesBefore: entriesBefore,
