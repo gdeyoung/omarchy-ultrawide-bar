@@ -2048,6 +2048,7 @@ Item {
         }
 
         ModuleList {
+          id: centerGroup
           visible: !centerRoot.hasAnchor
           entries: centerRoot.entries
           region: "center"
@@ -2071,16 +2072,25 @@ Item {
           anchors.centerIn: parent
         }
 
-        // Hover-reveal settings gear, immediately LEFT of the clock, at the
-        // end of the indicator group (caffeine, mic mute, ...) that fades in
-        // on bar hover. Click opens the settings popup. Keeps a fixed slot so
-        // the clock stays dead-center and the centering never jumps.
+        // Hover-reveal settings gear. With no center anchor it sits right of
+        // the centered group, so it is where the eye already goes; with one
+        // it keeps its place left of the anchored clock, at the end of the
+        // indicator group that fades in on bar hover. Click opens the settings
+        // popup. It is anchored, not laid out, so it never moves what it sits
+        // beside and the centering never jumps.
         Item {
           id: settingsGear
-          visible: centerRoot.hasAnchor
-          anchors.right: centerAnchorModule.left
+          // While it is invisible it must not take clicks: the bar behind it
+          // is still live.
+          visible: opacity > 0
+          readonly property bool tooltipHovered: visible && gearPointer.containsMouse
+          // Unanchored: right of the centered group. Anchored: left of the
+          // clock, where it always was.
+          anchors.left: centerRoot.hasAnchor ? undefined : centerGroup.right
+          anchors.leftMargin: Style.space(4)
+          anchors.right: centerRoot.hasAnchor ? centerAnchorModule.left : undefined
           anchors.rightMargin: Style.space(4)
-          anchors.verticalCenter: centerAnchorModule.verticalCenter
+          anchors.verticalCenter: parent.verticalCenter
           width: gearLabel.implicitWidth + Style.space(8)
           height: panelBarSize
           opacity: root.barHovered ? 0.75 : 0
@@ -2099,14 +2109,19 @@ Item {
           }
 
           MouseArea {
+            id: gearPointer
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
+            onEntered: root.showTooltip(settingsGear, "Bar Settings")
+            onExited: root.hideTooltip(settingsGear)
             onClicked: function(mouse) {
               mouse.accepted = true
               root.settingsToggledByIpc = !root.settingsToggledByIpc
             }
           }
+
+          onVisibleChanged: if (!visible) root.hideTooltip(settingsGear)
         }
 
         ModuleList {

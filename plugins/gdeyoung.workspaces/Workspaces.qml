@@ -158,14 +158,17 @@ BarWidget {
         readonly property bool shown: root.activeId === modelData
 
         bar: root.bar
-        text: shown && root.monitorFocused ? "\uDB85\uDCFB" : Model.slotLabel(root.first, modelData)
+        // The number stays, active or not: which one is active is said by the
+        // colour, and it no longer takes counting from the left edge to find.
+        text: Model.slotLabel(root.first, modelData)
         // Lit only while this monitor has focus, so SUPER + 1..0 lands on the
         // bar whose number is lit.
         active: shown && root.monitorFocused
         opacity: shown || occupied ? 1 : 0.5
         horizontalMargin: 6
         verticalPadding: 6
-        fixedWidth: root.vertical ? root.barSize : Style.space(20)
+        // A cell is a target: never narrower than 24 px (WCAG 2.5.8).
+        fixedWidth: root.vertical ? root.barSize : Math.max(24, Style.space(20))
         fixedHeight: root.barSize
         onPressed: function() { root.focusWorkspace(modelData) }
       }

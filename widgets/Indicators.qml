@@ -405,6 +405,9 @@ BarWidget {
     required property string indicatorBlock
     property bool reportActiveState: false
     property bool activeStateObserved: false
+    // An inactive indicator a hover reveals is drawn at this opacity. The
+    // stock's 0.45 reads 2.68:1 on the bar background; 0.70 reads 4.64:1.
+    property real revealedOpacity: 0.7
     readonly property string indicatorId: root.entryId(entry)
     readonly property var indicatorSettings: root.entrySettings(entry)
     readonly property var barRef: root.bar
@@ -427,6 +430,17 @@ BarWidget {
     onReportActiveStateChanged: syncActiveState()
     onBarRefChanged: injectProps()
 
+    // The pill behind an active indicator, so "on" is read by shape as well
+    // as by opacity. Declared before the indicator it backs, to paint under
+    // its glyph.
+    Rectangle {
+      anchors.fill: parent
+      anchors.margins: Style.space(2)
+      radius: Style.cornerRadius
+      color: Style.selectedAccentFill
+      visible: indicatorSlot.indicatorBlock === "active" && indicatorSource.item && indicatorSource.item.effectiveActive
+    }
+
     Loader {
       id: indicatorSource
 
@@ -442,7 +456,18 @@ BarWidget {
     Connections {
       target: indicatorSource.item
       ignoreUnknownSignals: true
-      function onActiveChanged() { indicatorSlot.syncActiveState() }
+
+      // The stock BarIndicator assigns `opacity` imperatively whenever any of
+      // these change, and a direct assignment removes the binding
+      // syncRevealedOpacity() installs — including on the hover reveal
+      // itself. Each of them is re-asserted here, after the stock's own
+      // handler has run.
+      function onActiveChanged() { indicatorSlot.syncActiveState(); indicatorSlot.syncRevealedOpacity() }
+      function onEffectiveActiveChanged() { indicatorSlot.syncRevealedOpacity() }
+      function onBarChanged() { indicatorSlot.syncRevealedOpacity() }
+      function onBelongsInBlockChanged() { indicatorSlot.syncRevealedOpacity() }
+      function onInactiveRevealedChanged() { indicatorSlot.syncRevealedOpacity() }
+      function onIndicatorBlockChanged() { indicatorSlot.syncRevealedOpacity() }
     }
 
     function injectProps() {
@@ -454,6 +479,18 @@ BarWidget {
       if ("indicatorBlock" in target) target.indicatorBlock = indicatorBlock
       if ("indicatorHost" in target) target.indicatorHost = root
       if ("activeOverride" in target) target.activeOverride = indicatorBlock === "active" ? true : null
+      syncRevealedOpacity()
+    }
+
+    // The stock's own rule for an indicator's opacity, with its 0.45 swapped
+    // for the fork's 0.70: nothing to show, or concealed -> 0; inactive but
+    // revealed (dimmed) -> revealedOpacity; otherwise 1.
+    function syncRevealedOpacity() {
+      var target = indicatorSource.item
+      if (!target || !("opacity" in target)) return
+      target.opacity = Qt.binding(function() {
+        return !target.hasVisualContent || target.concealed ? 0 : (target.dimmed ? indicatorSlot.revealedOpacity : 1)
+      })
     }
 
     function syncActiveState() {
