@@ -113,6 +113,15 @@ per-monitor engine's state file to `omarchy/monitors/workspaces`. On 4.6 an
 older release fails to load and the shell is left with no bar at all. On
 4.5 and earlier, use v1.4.1.
 
+Indicators (v1.5.0): the bundled indicator set now matches the stock 4.6
+bar file for file. `PasswordlessSudo`, `PasswordlessLogin` and
+`RemoteSession` join the defaults and show only while active; screen
+recording reads the recorder's own status verb and glows with the
+microphone it captures; tooltips come from the shell's translation
+catalog. Dictation stays fork-only and first. After an Omarchy upgrade,
+`tests/indicators-test.sh` prints any drift against the installed stock
+files.
+
 Then restart the shell: `omarchy restart shell`.
 
 ## What this plugin runs
