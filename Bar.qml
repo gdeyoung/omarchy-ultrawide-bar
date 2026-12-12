@@ -134,8 +134,8 @@ Item {
     api.barSize = Qt.binding(function() { return root.barSize })
     api.transparent = Qt.binding(function() { return root.transparent })
     api.foregroundAnimationEnabled = Qt.binding(function() { return root.foregroundAnimationEnabled })
-    api.centerSectionRevealHeld = Qt.binding(function() { return root.centerSectionRevealHeld })
-    api._centerHoverRevealSuppressed = Qt.binding(function() { return root.centerHoverRevealSuppressed })
+    // centerSectionRevealHeld / _centerHoverRevealSuppressed are gone from
+    // PluginBarApi in Omarchy 4.6 (no stock widget consumes them any more).
     root.syncPluginBarApiObjects(api)
   }
 
@@ -264,10 +264,7 @@ Item {
         return String(requestedId || "") === String(moduleName || "")
           ? root.moduleWidgets(moduleName) : []
       },
-      _run: function(command) { root.run(command) },
-      _setCenterHoverRevealSuppressed: function(value) {
-        root.centerHoverRevealSuppressed = !!value
-      }
+      _run: function(command) { root.run(command) }
     })
     if (!api) return null
     root.bindPluginBarApi(api)
@@ -1334,7 +1331,9 @@ Item {
     // reveal has to rebuild them — new surface, re-shaped glyphs, re-uploaded
     // textures — which measures ~150ms against ~20ms to tear down. Parking
     // keeps the surface alive, so showing is only a margin change.
-    visible: !remapGuard.remapping
+    // No ScreenMoveRemap guard (removed from qs.Ui in Omarchy 4.6): Hyprland
+    // 0.57 moves a mapped layer surface with its monitor, so the remap pulse
+    // only made the bar blink (omacom/omarchy 796e169, #17229).
     readonly property bool effectiveHidden: root.barHidden
       || (screenFullscreen && (panelWidthPercent < 100 || root.fullscreenAutoHide))
     exclusionMode: effectiveHidden ? ExclusionMode.Ignore : ExclusionMode.Auto
@@ -1351,11 +1350,6 @@ Item {
           mutator(config.bar)
         })
       }
-    }
-
-    ScreenMoveRemap {
-      id: remapGuard
-      window: barWindow
     }
 
     // Fullscreen detection for this screen. Hyprland's JSON reports

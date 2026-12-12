@@ -33,15 +33,16 @@ BarWidget {
   readonly property bool monitorFocused: monitor !== null && Hyprland.focusedMonitor === monitor
   readonly property int activeId: monitor && monitor.activeWorkspace ? monitor.activeWorkspace.id : -1
 
-  // The engine's block assignment: ~/.local/state/omarchy/monitor-workspaces,
-  // one "block<TAB>connector<TAB>identity" line per monitor it has seen. The
-  // bar maps its own connector to a block from this, exactly as the engine
-  // docs describe. Without it (engine absent), monitors ordered left to right
-  // own the blocks — the engine's own fallback order.
+  // The engine's block assignment: $XDG_STATE_HOME/omarchy/monitors/workspaces
+  // (moved there from omarchy/monitor-workspaces in Omarchy 4.6, with the stock
+  // widget), one "block<TAB>connector<TAB>identity" line per monitor it has
+  // seen. The bar maps its own connector to a block from this, exactly as the
+  // engine docs describe. Without it (engine absent), monitors ordered left to
+  // right own the blocks — the engine's own fallback order.
   property var blocks: ({})
 
   FileView {
-    path: Quickshell.env("HOME") + "/.local/state/omarchy/monitor-workspaces"
+    path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/omarchy/monitors/workspaces"
     watchChanges: true
     printErrors: false
     onFileChanged: reload()

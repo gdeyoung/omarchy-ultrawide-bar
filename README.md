@@ -106,6 +106,13 @@ plugin requires the other; each works standalone.
 Requires Omarchy 4.x with the Quickshell shell. No external dependencies
 beyond Omarchy itself (hyprctl, jq, python3 — all in a stock install).
 
+Compatibility: **v1.4.2** is the first release that loads on Omarchy 4.6 — it
+removed `ScreenMoveRemap` (Hyprland 0.57 moves layer surfaces with their
+monitor) and the center-hover-reveal members of `PluginBarApi`, and moved the
+per-monitor engine's state file to `omarchy/monitors/workspaces`. On 4.6 an
+older release fails to load and the shell is left with no bar at all. On
+4.5 and earlier, use v1.4.1.
+
 Then restart the shell: `omarchy restart shell`.
 
 ## What this plugin runs
@@ -116,7 +123,7 @@ No sudo, no network calls, no package installs. Everything stays in
 | Piece | What it executes |
 | --- | --- |
 | `install.sh` | `cp` of QML files, `omarchy plugin enable/add`, `omarchy bar use`, one PATH symlink |
-| Bar + widgets (Quickshell) | Hyprland IPC via Quickshell's Hyprland service; reads `~/.local/state/omarchy/monitor-workspaces` (plain text); width/height settings via `omarchy bar set` |
+| Bar + widgets (Quickshell) | Hyprland IPC via Quickshell's Hyprland service; reads `$XDG_STATE_HOME/omarchy/monitors/workspaces` (plain text; `omarchy/monitor-workspaces` before Omarchy 4.6); width/height settings via `omarchy bar set` |
 | `bin/ultrawide-bar-width` | `hyprctl`/`jq` one-shot writing the bar width key |
 
 ## Remove
