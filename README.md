@@ -55,8 +55,9 @@ stock behavior (bar drawn over fullscreen) is unchanged unless
 
 ### Settings popup
 
-**Right-click empty bar space** (or click the hover-revealed gear at the end
-of the indicator group, left of the clock) for a themed settings panel:
+**Right-click empty bar space** (or click the hover-revealed gear: right of
+the centered group, or left of the clock when `bar.centerAnchor` names a
+widget that is on the bar) for a themed settings panel:
 
 - **Position** — top / bottom / left / right
 - **Size** — width, per-monitor width, bar height, per-monitor height
@@ -122,6 +123,40 @@ microphone it captures; tooltips come from the shell's translation
 catalog. Dictation stays fork-only and first. After an Omarchy upgrade,
 `tests/indicators-test.sh` prints any drift against the installed stock
 files.
+
+v1.6.0, from the bar usability sweep:
+
+- **Popups land under their icon at any width** (#1). The bar window keeps
+  the full screen width; the visible bar is a centred strip inside it, and a
+  separate spacer surface reserves that strip. Windows no longer tile under
+  the invisible flanks.
+- **Every one-shot command runs under a deadline** (#16029). The three the
+  fork starts itself — the transparency colour lookup (3 s), the bar-off
+  flag test (2 s) and a custom module's `exec` (30 s) — run under
+  `timeout -k 1`. A hung command used to freeze its feature until the shell
+  restarted; now it dies at its deadline, descendants included. The stock
+  widget and indicator copies are untouched.
+- **All six 4.6 sections render.** `omarchy bar put <id>` with no placement
+  lands in `centerEnd`, which the fork used to drop along with
+  `centerBegin` and `tray`. `centerBegin` and `centerEnd` now run at the
+  start and the end of the center group, and the `tray` section at the right
+  group's inner edge; press-and-hold drag-to-reorder follows an entry back
+  into the section it lives in.
+- **The active workspace keeps its number**, lit in the urgent colour on
+  the focused monitor; every cell is at least 24 px wide.
+- **Revealed indicators sit at 0.70 opacity** (were 0.45) with an accent
+  pill behind the active one. `[bar] status-slot = 24` in
+  `~/.config/omarchy/shell.toml` widens each slot to match (a `Style.bar`
+  token; the installed stock's default is 21).
+- **The settings gear is there on every bar hover**: right of the centered
+  group, or left of the clock when `bar.centerAnchor` names a widget that is
+  on the bar.
+- **Optional group hairlines.** Tag a widget's group with
+  `omarchy bar set <id> group <name> --json '"meters"'` and a hairline opens
+  each group. No tags anywhere, no separators.
+
+Run the tests with `node --test tests/`, `bash tests/workspaces-model-test.sh`
+and `bash tests/indicators-test.sh`.
 
 Then restart the shell: `omarchy restart shell`.
 
